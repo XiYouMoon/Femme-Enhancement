@@ -1,0 +1,15 @@
+Mod Settings Menu: licence and third party notices
+
+Mod Settings Menu gives mods of PUKEY GODDESS SHOT TRICK one shared settings menu. It is not made, endorsed or supported by the makers of the game.
+It ships none of the game's art, music, voice or text. Paths below are relative to PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64.
+
+1. Mod Settings Menu itself (ue4ss/Mods/ModSettingsMenu and ue4ss/Mods/shared/ModSettingsMenu)
+   Copyright (c) 2026 Alystria AI. Licence: MIT, the text is the file ue4ss/Mods/ModSettingsMenu/LICENSE.txt.
+   The example mod in ue4ss/Mods/ModSettingsMenu/examples is covered by the same licence. It does not load by itself.
+
+2. RE-UE4SS 4.0.0 (dwmapi.dll and the ue4ss folder next to it)
+   Only the download that includes UE4SS has this part. Other mods may bring the same files, they are the same bytes.
+   Licence: MIT. The licence text is the file ue4ss/LICENSE, shipped unchanged.
+   Source: https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4SS_v4.0.0.zip
+   Changes: only UE4SS-settings.ini (the console windows and the hot reload key are switched off) and mods.txt (the menu only).
+   The stock example mods of UE4SS are not included.
