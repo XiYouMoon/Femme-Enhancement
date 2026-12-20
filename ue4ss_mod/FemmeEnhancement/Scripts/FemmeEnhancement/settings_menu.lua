@@ -351,7 +351,7 @@ local function install_with_log(log)
     local spec = {
         mod = "femme-enhancement",
         title = "title",
-        version = "0.1.0",
+        version = "0.1.1",
         api = 1,
         accent = "#7c5cff",
         strings = STRINGS,

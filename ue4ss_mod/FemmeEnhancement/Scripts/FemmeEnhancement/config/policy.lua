@@ -21,11 +21,15 @@ local BLIND_LOW_ALCOHOL_CAP = 40
 -- close and 2+ falling off quickly.
 local BLIND_LOW_WEIGHTS = { 2.0, 2.2, 4.0, 6.0, 8.0 }
 local BLIND_HIGH_WEIGHTS = { 5.0, 4.5, 2.5, 1.0, 0.4 }
-local THREE_EYE_LIGHT_ABV = 5
-local THREE_EYE_LIGHT_WEIGHT = 0.25
-local THREE_EYE_DESIRED_ABV = 5
-local THREE_EYE_FAR_HIGHER_WEIGHT = 0.48
-local THREE_EYE_INVERTED_HIGH_WEIGHT = 2
+local THIRD_EYE_LIGHT_ABV = 5
+local THIRD_EYE_LIGHT_WEIGHT = 0.25
+local THIRD_EYE_DESIRED_ABV = 5
+local THIRD_EYE_FAR_HIGHER_WEIGHT = 0.48
+local THIRD_EYE_INVERTED_HIGH_WEIGHT = 2
+local THIRD_EYE_REVERSAL_CHANCE = 0.20
+local gate_random = function()
+    return math.random()
+end
 
 -- Check whether one specific Femme rule is currently active in this observation.
 -- Works with both the blind and 3rdeye observation structures.
@@ -124,20 +128,27 @@ function Policy.allow_3rdeye(blind_obs)
     local restrict = tonumber(config.limit and config.limit.the_3rd_eye_restrict) or 0
     local allowed = false
 
-    if not base_allowed then
-        third_eye_gate.streak = 0
-    elseif restrict <= 0 then
-        third_eye_gate.streak = 0
-        allowed = true
+    -- Hard consecutive-turn limit: once the current run is at the cap, this
+    -- turn is off regardless of the base decision or the random reversal.
+    local hard_blocked = restrict > 0
+        and third_eye_gate.streak >= restrict - 1
+    if hard_blocked then
+        allowed = false
     else
-        local next_streak = third_eye_gate.streak + 1
-        if next_streak >= restrict then
-            allowed = false
-            third_eye_gate.streak = 0
-        else
-            allowed = true
-            third_eye_gate.streak = next_streak
+        allowed = base_allowed
+        local reversal_roll = gate_random()
+        if type(reversal_roll) == "number"
+            and reversal_roll < THIRD_EYE_REVERSAL_CHANCE then
+            allowed = not allowed
         end
+    end
+
+    if restrict <= 0 then
+        third_eye_gate.streak = 0
+    elseif allowed then
+        third_eye_gate.streak = third_eye_gate.streak + 1
+    else
+        third_eye_gate.streak = 0
     end
 
     third_eye_gate.last_turn = turn
@@ -272,6 +283,13 @@ function Policy.set_random(fn)
     strategy_random = type(fn) == "function" and fn or function() return math.random() end
 end
 
+function Policy.set_gate_random(fn)
+    -- Injectable RNG for the 3rdeye reversal roll (separate from glass weights).
+    gate_random = type(fn) == "function" and fn or function()
+        return math.random()
+    end
+end
+
 function Policy.choose_blind(obs)
     local options = obs and obs.options or {}
     if #options == 0 then
@@ -296,12 +314,12 @@ function Policy.choose_with_3rdeye(obs)
     if #options == 0 then
         return nil
     end
-    local light_abv = THREE_EYE_LIGHT_ABV
-    local light_weight = THREE_EYE_LIGHT_WEIGHT
-    local desired_abv = THREE_EYE_DESIRED_ABV
-    local far_higher_weight = THREE_EYE_FAR_HIGHER_WEIGHT
+    local light_abv = THIRD_EYE_LIGHT_ABV
+    local light_weight = THIRD_EYE_LIGHT_WEIGHT
+    local desired_abv = THIRD_EYE_DESIRED_ABV
+    local far_higher_weight = THIRD_EYE_FAR_HIGHER_WEIGHT
     local inverted = inverted_rule_active(obs)
-    local inverted_high_weight = THREE_EYE_INVERTED_HIGH_WEIGHT
+    local inverted_high_weight = THIRD_EYE_INVERTED_HIGH_WEIGHT
     local safe_entries = {}
     for _, option in ipairs(options) do
         local abv = rule_scaled_abv(obs, option)

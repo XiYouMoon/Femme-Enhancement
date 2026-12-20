@@ -15,6 +15,10 @@ local rule_bridge = require("FemmeEnhancement.rule_bridge")
 local rule_policy = require("FemmeEnhancement.config.rule_policy")
 local rule_framework = require("FemmeEnhancement.rule_framework")
 
+if type(rule_policy.set_random) == "function" then
+    rule_policy.set_random(function() return 0.99 end)
+end
+
 local function assert_equal(actual, expected, message)
     if actual ~= expected then
         error(string.format(

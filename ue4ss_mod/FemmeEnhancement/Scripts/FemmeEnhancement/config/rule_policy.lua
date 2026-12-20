@@ -10,6 +10,19 @@ local rule_selection = require("FemmeEnhancement.rule_selection")
 
 local RulePolicy = {}
 
+-- 20% chance to flip a force-proposal decision. Native gauge-based proposal
+-- timing remains the fallback when a forced proposal is suppressed.
+local FORCE_REVERSAL_CHANCE = 0.20
+local force_random = function()
+    return math.random()
+end
+
+function RulePolicy.set_random(fn)
+    force_random = type(fn) == "function" and fn or function()
+        return math.random()
+    end
+end
+
 local function rule_settings(ctx)
     local rules = config.rules or {}
     if ctx and ctx.is_player_reroll and rules.reroll ~= nil then
@@ -35,13 +48,14 @@ function RulePolicy.force_threshold()
     return tonumber(config.limit and config.limit.Rule_regardless_of_turn)
 end
 
--- Default force decision. At or above the configured ratio, always ask the
--- native rule phase to run even when the gauge is not full.
+-- Default force decision. At or above the configured ratio, normally ask the
+-- native rule phase to run even when the gauge is not full; a 20% reversal can
+-- suppress or create a force decision.
 function RulePolicy.should_force_proposal(ctx)
     if config.rules and config.rules.force_enabled == false then
         return false
     end
-    --[[if type(ctx) ~= "table" then
+    if type(ctx) ~= "table" then
         return false
     end
     local threshold = RulePolicy.force_threshold()
@@ -64,12 +78,11 @@ function RulePolicy.should_force_proposal(ctx)
     if ratio == nil then
         return false
     end
-    return ratio >= threshold]]--
-    if type(ctx) ~= "table" then
-        return false
+    local result = ratio >= threshold
+    if force_random() < FORCE_REVERSAL_CHANCE then
+        return not result
     end
-    local turn = ctx
-    return true
+    return result
 end
 
 function RulePolicy.allow_rule(rule, ctx)

@@ -302,11 +302,16 @@ end
 local function test_force_threshold()
     local old_threshold = config.limit.Rule_regardless_of_turn
     config.limit.Rule_regardless_of_turn = 0.6
+    local had_set_random = type(rule_policy.set_random) == "function"
+    if had_set_random then
+        rule_policy.set_random(function() return 0.99 end)
+    end
     -- rule_policy.lua is user-editable. A local override may intentionally
     -- force every proposal; default-threshold assertions must not fail because
     -- of that customization.
     if rule_policy.should_force_proposal({ goddess_ratio = 0.0, goddess_max = 30 }) == true then
         config.limit.Rule_regardless_of_turn = old_threshold
+        if had_set_random then rule_policy.set_random(nil) end
         return
     end
     assert_equal(
@@ -337,6 +342,26 @@ local function test_force_threshold()
         "configured threshold is read"
     )
     config.limit.Rule_regardless_of_turn = old_threshold
+    if had_set_random then
+        rule_policy.set_random(function() return 0.99 end)
+        assert_equal(
+            rule_policy.should_force_proposal({ goddess_ratio = 0.6, goddess_max = 30 }),
+            true,
+            "no reversal keeps an above-threshold force decision"
+        )
+        rule_policy.set_random(function() return 0.0 end)
+        assert_equal(
+            rule_policy.should_force_proposal({ goddess_ratio = 0.6, goddess_max = 30 }),
+            false,
+            "20% reversal can suppress an above-threshold force decision"
+        )
+        assert_equal(
+            rule_policy.should_force_proposal({ goddess_ratio = 0.0, goddess_max = 30 }),
+            true,
+            "20% reversal can turn a below-threshold decision into a forced proposal"
+        )
+        rule_policy.set_random(nil)
+    end
 end
 
 local function test_force_switch()

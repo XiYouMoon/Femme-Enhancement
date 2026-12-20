@@ -36,7 +36,11 @@
 基础条件包括：有生效规则、回合数达到 `config.limit.the_3rd_eye_time_limit`、女神醉酒比例
 不低于玩家，或不低于 `the_3rd_eye_drunk_ratio_limit`。时间阈值表示“从该回合开始强制允许”，
 不是“到该回合才可以考虑启用”。基础条件成立后仍受 `the_3rd_eye_restrict` 的连续开启限制。
+每次实际判定还会以 20% 概率反转基础结果；被反转的开启同样计入连续开启次数，而达到连续上限的
+回合无论随机结果如何都保持关闭，硬限制不会被随机性绕过。
 同一回合的重复评估按 `(round, turn)` 缓存；跳过或未评估的回合会打断连续计数。
+测试可通过 `Policy.set_gate_random(fn)` 替换反转用随机源，它和选杯权重使用的
+`Policy.set_random(fn)` 相互独立。
 
 `Policy.choose_blind(obs)` 的低醉酒区间为：
 
@@ -75,6 +79,9 @@ alcohol <= min(40, max_alcohol * 0.30)
 `rule_control.lua` 以原生 `SelectRandomFamSkillItem` 作为统一选择提交点，并通过
 `PayFamRuleChangeCost`（不可用时回退 `Change`）标记 `is_player_reroll`。强制提案在原生
 `IsFamRuleGaugeFull` / `GetFamRuleGauge` 的 pre-hook 中补满规则槽，避免 Blueprint 阶段过晚。
+强制提案的局势阈值判定每次以 20% 概率反转；被反转的“不强制”结果不会阻止原生规则槽在自然满槽时
+触发提案，而“强制”结果则仍走原生规则提案流程。
+测试可通过 `RulePolicy.set_random(fn)` 替换规则触发反转的随机源。
 
 ## 规则改签费用
 

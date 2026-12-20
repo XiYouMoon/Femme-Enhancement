@@ -56,7 +56,7 @@ context = {
 default = { force = true }
 ```
 
-覆盖值可以是布尔值，或 `{ force = boolean }`。`false` 表示明确取消强制。程序默认由 `RulePolicy.should_force_proposal(ctx)` 给出：梵当前 `alcohol / max_alcohol` 大于等于 `config.limit.Rule_regardless_of_turn` 时强制。`config.rules.force_enabled = false` 时该程序默认恒为 false，且强制 Hook 不再提交强制决策。
+覆盖值可以是布尔值，或 `{ force = boolean }`。`false` 表示明确取消强制。程序默认由 `RulePolicy.should_force_proposal(ctx)` 给出：梵当前 `alcohol / max_alcohol` 大于等于 `config.limit.Rule_regardless_of_turn` 时强制，并以 20% 概率反转该结果；测试可用 `RulePolicy.set_random(fn)` 注入随机源。`config.rules.force_enabled = false` 时该程序默认恒为 false，且强制 Hook 不再提交强制决策。
 
 ### 事件 `rule_pair.select`
 

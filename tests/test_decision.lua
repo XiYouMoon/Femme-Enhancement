@@ -14,6 +14,10 @@ local config = require("FemmeEnhancement.config.settings")
 local interactions = require("FemmeEnhancement.interactions")
 local first_use = require("FemmeEnhancement.first_use")
 
+if type(policy.set_gate_random) == "function" then
+    policy.set_gate_random(function() return 0.99 end)
+end
+
 local function assert_equal(actual, expected, message)
     if actual ~= expected then
         error(string.format("%s: expected %s, got %s", message, tostring(expected), tostring(actual)), 2)
@@ -413,6 +417,10 @@ local function test_allow_3rdeye_uses_public_ratios_and_config_limit()
     config.limit.the_3rd_eye_drunk_ratio_limit = 0.5
     config.limit.the_3rd_eye_time_limit = 999
     config.limit.the_3rd_eye_restrict = 0
+    local had_gate_random = type(policy.set_gate_random) == "function"
+    if had_gate_random then
+        policy.set_gate_random(function() return 0.99 end)
+    end
     local turn = 0
     local function gate(goddess_alcohol, player_alcohol)
         turn = turn + 1
@@ -433,6 +441,9 @@ local function test_allow_3rdeye_uses_public_ratios_and_config_limit()
     config.limit.the_3rd_eye_drunk_ratio_limit = old_ratio
     config.limit.the_3rd_eye_time_limit = old_time
     config.limit.the_3rd_eye_restrict = old_restrict
+    if had_gate_random then
+        policy.set_gate_random(function() return 0.99 end)
+    end
     policy.reset_3rdeye_gate()
 end
 
@@ -444,6 +455,10 @@ local function test_allow_3rdeye_checks_for_actual_active_rules()
     local old_restrict = config.limit.the_3rd_eye_restrict
     config.limit.the_3rd_eye_time_limit = 999
     config.limit.the_3rd_eye_restrict = 0
+    local had_gate_random = type(policy.set_gate_random) == "function"
+    if had_gate_random then
+        policy.set_gate_random(function() return 0.99 end)
+    end
     policy.reset_3rdeye_gate()
     assert_equal(policy.allow_3rdeye({
         rules = { active_ids = {} },
@@ -461,6 +476,9 @@ local function test_allow_3rdeye_checks_for_actual_active_rules()
     }), true, "active rule enables 3rdeye")
     config.limit.the_3rd_eye_time_limit = old_time
     config.limit.the_3rd_eye_restrict = old_restrict
+    if had_gate_random then
+        policy.set_gate_random(function() return 0.99 end)
+    end
     policy.reset_3rdeye_gate()
 end
 
@@ -471,6 +489,10 @@ local function test_allow_3rdeye_respects_consecutive_restriction()
     local old_time = config.limit.the_3rd_eye_time_limit
     local old_restrict = config.limit.the_3rd_eye_restrict
     config.limit.the_3rd_eye_time_limit = 999
+    local had_gate_random = type(policy.set_gate_random) == "function"
+    if had_gate_random then
+        policy.set_gate_random(function() return 0.99 end)
+    end
     policy.reset_3rdeye_gate()
 
     local function gate(turn)
@@ -506,6 +528,48 @@ local function test_allow_3rdeye_respects_consecutive_restriction()
     assert_equal(gate(21), true, "restriction disabled, second turn")
     assert_equal(gate(22), true, "restriction disabled, third turn")
 
+    config.limit.the_3rd_eye_time_limit = old_time
+    config.limit.the_3rd_eye_restrict = old_restrict
+    if had_gate_random then
+        policy.set_gate_random(function() return 0.99 end)
+    end
+    policy.reset_3rdeye_gate()
+end
+
+local function test_3rdeye_random_reversal_preserves_hard_limit()
+    if type(policy.set_gate_random) ~= "function" then
+        return
+    end
+    local old_time = config.limit.the_3rd_eye_time_limit
+    local old_restrict = config.limit.the_3rd_eye_restrict
+    config.limit.the_3rd_eye_time_limit = 999
+    config.limit.the_3rd_eye_restrict = 2
+    policy.reset_3rdeye_gate()
+    local function gate(turn, active)
+        return policy.allow_3rdeye({
+            rules = { active_ids = active and { "DA_FamSkillItem_0009" } or {} },
+            turn = turn,
+            round = 1,
+            goddess = { alcohol = 0, max = 30 },
+            player = { alcohol = 30, max = 30 },
+        })
+    end
+
+    policy.set_gate_random(function() return 0.0 end)
+    assert_equal(gate(1, false), true, "20% reversal can enable a base-denied turn")
+    policy.set_gate_random(function() return 0.99 end)
+    assert_equal(gate(1, false), true, "same turn returns the cached reversal result")
+    assert_equal(gate(2, false), false, "reversed enable still counts toward the hard limit")
+    policy.reset_3rdeye_gate()
+    policy.set_gate_random(function() return 0.0 end)
+    assert_equal(gate(3, true), false, "20% reversal can suppress a base-allowed turn")
+    policy.set_gate_random(function() return 0.99 end)
+    assert_equal(gate(4, true), true, "a suppressed turn does not consume the streak")
+    assert_equal(gate(4, true), true, "same turn cached")
+    assert_equal(gate(5, true), false, "hard limit still blocks the consecutive turn")
+    policy.set_gate_random(function() return 0.0 end)
+    assert_equal(gate(6, true), false, "a new streak can still be reversed off")
+    policy.set_gate_random(function() return 0.99 end)
     config.limit.the_3rd_eye_time_limit = old_time
     config.limit.the_3rd_eye_restrict = old_restrict
     policy.reset_3rdeye_gate()
@@ -856,6 +920,7 @@ local tests = {
     { "3rdeye gate reads ratios and config limit", test_allow_3rdeye_uses_public_ratios_and_config_limit },
     { "3rdeye gate checks for actual active rules", test_allow_3rdeye_checks_for_actual_active_rules },
     { "3rdeye respects the consecutive-turn restriction", test_allow_3rdeye_respects_consecutive_restriction },
+    { "3rdeye random reversal preserves the consecutive-turn hard limit", test_3rdeye_random_reversal_preserves_hard_limit },
     { "policy can check one specific active rule", test_policy_can_check_specific_active_rule },
     { "player card interaction tracker counts and resets", test_player_card_interaction_tracker },
     { "first-use introduction marker persists and clears", test_first_use_seen_marker },

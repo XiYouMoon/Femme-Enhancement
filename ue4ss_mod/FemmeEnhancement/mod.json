@@ -1,7 +1,7 @@
 {
   "name": "FemmeEnhancement",
   "displayName": "Femme Enhancement (Unofficial Fan Mod)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Standalone unofficial fan-made UE4SS Lua mod for PUKEY GODDESS SHOT TRICK.",
   "gameVersion": "1.0.0",
   "requires": {
